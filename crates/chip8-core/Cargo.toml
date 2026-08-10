@@ -1,0 +1,13 @@
+[package]
+name = "chip8-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Platform-independent CHIP-8 emulator core"
+
+[lib]
+name = "chip8_core"
+path = "src/lib.rs"
+
+[dependencies]

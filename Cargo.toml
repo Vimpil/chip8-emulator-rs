@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/chip8-core",
+    "crates/chip8-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["vimpil <vimpil04@gmail.com>"]
+license = "MIT"
+
+[workspace.dependencies]
+chip8-core = { path = "crates/chip8-core" }
+
+[profile.release]
+opt-level = 3
+lto = true
