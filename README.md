@@ -5,10 +5,10 @@ designed for test-driven development, with the emulator core kept isolated in a
 library crate so it can later be reused by a debugger, a GUI frontend, or a
 CLI.
 
-> **Status:** workspace foundation plus the first core building blocks are done.
-> The `memory`, `registers`, `stack`, and `opcode` (typed representation +
-> decoder) modules are implemented and unit-tested. The CPU, timers, display,
-> input, and CLI execution loop are still to come.
+> **Status:** the core is feature-complete: memory, registers, stack, opcode
+> (typed representation + decoder), timers, CPU (fetch/decode/execute), display
+> framebuffer, and hex keypad input are all implemented and tested. The CLI
+> execution loop is still to come.
 
 ## Overview
 
@@ -66,8 +66,10 @@ chip8-emulator-rs/
 - [x] CLI crate skeleton
 - [x] `memory`, `registers`, and `stack` implemented with unit tests (roadmap step 1)
 - [x] `opcode` type and pure decoder implemented with unit tests (roadmap step 2)
-- [ ] Remaining core behavior: `cpu`, `timers`, `display`, `input`
-- [ ] Integration tests and ROM tests
+- [x] CPU fetch/decode/execute cycle and timers implemented with unit and
+      integration tests (roadmap step 3)
+- [x] `display` framebuffer and hex keypad `input` (roadmap step 4)
+- [x] Integration tests for display, input, and CPU opcodes
 - [ ] CLI ROM loading and execution loop
 - [ ] Debugger / frontend support
 
@@ -110,8 +112,8 @@ cargo fmt --check
 
 1. **Done** — implement `memory`, `registers`, and `stack` with unit tests.
 2. **Done** — define the `opcode` type and decode table.
-3. Implement the CPU fetch/decode/execute cycle and timers.
-4. Implement the display framebuffer and hex keypad input.
+3. **Done** — implement the CPU fetch/decode/execute cycle and timers.
+4. **Done** — implement the display framebuffer and hex keypad input.
 5. Wire up the CLI: load a ROM, run the machine, render the display.
 6. Add a debugger and/or GUI frontend on top of `chip8-core`.
 

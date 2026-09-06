@@ -1,11 +1,9 @@
 //! Error types for the CHIP-8 core.
-//!
-//! TODO: Define the error variants needed once emulator behavior is
-//! implemented (e.g. invalid opcode, memory bounds, stack underflow/overflow).
 
-/// Placeholder for the core error type.
+/// Errors surfaced by the emulator core.
 ///
-/// TODO: Expand into a meaningful error type describing emulator failures.
+/// These describe emulator failures: malformed instructions, memory bounds
+/// violations, and stack misuse.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Chip8Error {
     /// Attempted to execute an unsupported or malformed opcode.

@@ -6,10 +6,9 @@
 //!
 //! # Status
 //!
-//! `memory`, `registers`, `stack`, and `opcode` (typed representation +
-//! decoder) are implemented and tested. The remaining components (`cpu`,
-//! `timers`, `display`, `input`) are still placeholders and will be filled in
-//! test-first.
+//! `memory`, `registers`, `stack`, `opcode` (typed representation + decoder),
+//! `timers`, `cpu` (fetch/decode/execute cycle), `display`, and `input` are all
+//! implemented and tested.
 
 pub mod cpu;
 pub mod display;
@@ -22,6 +21,8 @@ pub mod stack;
 pub mod timers;
 pub mod vm;
 
+pub use cpu::Cpu;
 pub use error::Chip8Error;
 pub use opcode::{Opcode, OpcodeKind};
+pub use timers::Timers;
 pub use vm::Vm;
