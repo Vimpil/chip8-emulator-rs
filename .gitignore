@@ -2,3 +2,13 @@ target/
 .idea/
 *.iml
 *.rs.bk
+
+# Python scratch artifacts from the reference-rom tooling
+__pycache__/
+*.pyc
+
+# Fetched third-party test ROMs. The Timendus CHIP-8 test suite is GPL-3.0
+# licensed: it is downloaded into this gitignored store by
+# scripts/fetch_timendus.ps1 and must never be committed. See
+# THIRD_PARTY_NOTICES.md.
+tests/roms/timendus/

@@ -8,17 +8,18 @@ CLI.
 > **Status:** the core is feature-complete: memory, registers, stack, opcode
 > (typed representation + decoder), timers, CPU (fetch/decode/execute), display
 > framebuffer, and hex keypad input are all implemented and tested. The CLI
-> execution loop is still to come.
+> loads ROMs and drives the machine interactively in the terminal, and also
+> exposes a headless diagnostic mode.
 
 ## Overview
 
-The goal is to build a cycle-accurate, well-tested CHIP-8 virtual machine with:
+The goal is to build a well-tested CHIP-8 virtual machine with:
 
 - A platform-independent core crate (`chip8-core`) with no graphics or CLI
   dependencies.
 - A thin CLI frontend (`chip8-cli`) that loads ROMs and runs the machine.
 - Test-driven development: behavior is specified and verified through unit and
-  integration tests.
+  integration tests, including conformance runs against real CHIP-8 test ROMs.
 
 ## Architecture
 
@@ -28,7 +29,8 @@ The workspace is split into two crates:
   CPU, opcode decoding, memory, registers, stack, display framebuffer, timers,
   input, and error types. It has no external dependencies.
 - **`crates/chip8-cli`** — a `bin` crate that depends only on `chip8-core`. It
-  will be responsible for loading ROM files and driving the core's execution.
+  loads ROM files and drives the core's execution, either interactively in the
+  terminal or headlessly for diagnostics.
 
 Planned frontend support (debugger / GUI) is kept separate from the core so the
 core stays testable and dependency-free.
@@ -70,14 +72,13 @@ chip8-emulator-rs/
       integration tests (roadmap step 3)
 - [x] `display` framebuffer and hex keypad `input` (roadmap step 4)
 - [x] Integration tests for display, input, and CPU opcodes
-- [ ] CLI ROM loading and execution loop
+- [x] CLI ROM loading, interactive terminal driver, and headless diagnostic mode
 - [ ] Debugger / frontend support
 
 ## Building
 
-The project uses a stable Rust toolchain with the `x86_64-pc-windows-msvc`
-target. Ensure [rustup](https://rustup.rs/) is installed, then build the whole
-workspace:
+The project uses a stable Rust toolchain. Ensure
+[rustup](https://rustup.rs/) is installed, then build the whole workspace:
 
 ```sh
 cargo build --workspace
@@ -89,10 +90,30 @@ To build only the core library:
 cargo build -p chip8-core
 ```
 
-To run the CLI frontend:
+## Running the CLI
 
 ```sh
-cargo run -p chip8-cli
+cargo run -p chip8-cli -- path/to/rom.ch8
+```
+
+The CLI renders the 64x32 display as a block grid in the terminal and polls a
+QWERTY keypad mapped to the CHIP-8 hex keys:
+
+| CHIP-8 | 1 | 2 | 3 | C | | 4 | 5 | 6 | D | | 7 | 8 | 9 | E | | A | 0 | B | F |
+|--------|---|---|---|---|-|---|---|---|---|-|---|---|---|---|-|---|---|---|---|
+| Keys   | 1 | 2 | 3 | 4 | | Q | W | E | R | | A | S | D | F | | Z | X | C | V |
+
+Press **Esc** to quit.
+
+### Headless diagnostic mode
+
+Runs the machine without a terminal, printing a per-instruction trace and
+final machine state — useful for debugging ROM or emulator behavior without a
+real terminal session:
+
+```sh
+cargo run -p chip8-cli -- --diagnostic path/to/rom.ch8 \
+    [--max-instructions N] [--log trace.txt]
 ```
 
 ## Testing
@@ -108,13 +129,52 @@ cargo clippy --workspace --all-targets
 cargo fmt --check
 ```
 
+## Reference ROMs
+
+External CHIP-8 ROMs are used as reference inputs for conformance testing.
+They are split into two categories (details in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)):
+
+- **Committed (MIT):** `tests/roms/test_opcode.ch8`, the corax89 opcode test
+  ROM, is committed with its license sidecar so tests work offline.
+- **Fetched (GPL-3.0):** the Timendus CHIP-8 test suite is downloaded into the
+  gitignored store `tests/roms/timendus/v4.2/` and is never committed.
+
+Fetch the Timendus suite once (needs network; PowerShell 5.1+, no extra
+dependencies):
+
+```sh
+powershell -ExecutionPolicy Bypass -File scripts/fetch_timendus.ps1
+```
+
+The script downloads the exact `v4.2` release, verifies every file against a
+pinned SHA-256 hash, and aborts with a non-zero exit code on any mismatch.
+Re-check an existing store offline (no network access):
+
+```sh
+powershell -ExecutionPolicy Bypass -File scripts/fetch_timendus.ps1 -VerifyOnly
+```
+
+`cargo test` never needs network access: the committed MIT ROM is always
+present, and the fetched suite is only consumed when its files already exist
+in the store. When the store is absent, the Timendus conformance tests skip
+gracefully so that a fresh clone and CI remain green.
+
+### Conformance tests
+
+Six deterministic reference-conformance tests (`cargo test -p chip8-core --test reference_conformance`)
+drive real CHIP-8 ROMs to a known terminal state and compare the framebuffer
+against golden arrays produced by an independent Python reference renderer
+(`scripts/reference_rom_render.py`). The goldens live in
+`crates/chip8-core/tests/goldens/mod.rs` and can be verified or regenerated
+with `scripts/emit_reference_goldens.py`.
+
 ## Roadmap
 
 1. **Done** — implement `memory`, `registers`, and `stack` with unit tests.
 2. **Done** — define the `opcode` type and decode table.
 3. **Done** — implement the CPU fetch/decode/execute cycle and timers.
 4. **Done** — implement the display framebuffer and hex keypad input.
-5. Wire up the CLI: load a ROM, run the machine, render the display.
+5. **Done** — wire up the CLI: load a ROM, run the machine, render the display.
 6. Add a debugger and/or GUI frontend on top of `chip8-core`.
 
 ## License
