@@ -173,36 +173,42 @@ impl Cpu {
             OpcodeKind::OrVxVy { x, y } => {
                 self.registers
                     .set(x, self.registers.get(x) | self.registers.get(y));
+                self.registers.set_vf(0);
                 Ok(())
             }
             OpcodeKind::AndVxVy { x, y } => {
                 self.registers
                     .set(x, self.registers.get(x) & self.registers.get(y));
+                self.registers.set_vf(0);
                 Ok(())
             }
             OpcodeKind::XorVxVy { x, y } => {
                 self.registers
                     .set(x, self.registers.get(x) ^ self.registers.get(y));
+                self.registers.set_vf(0);
                 Ok(())
             }
             OpcodeKind::AddVxVy { x, y } => {
                 let (sum, carry) = self.registers.get(x).overflowing_add(self.registers.get(y));
-                self.registers.set(x, sum);
+                // The flag reflects the ORIGINAL operand values; storing it first
+                // means that when the destination register is VF itself (`8XY4`
+                // with `X = 0xF`) the arithmetic result wins over the carry.
                 self.registers.set_vf(carry as u8);
+                self.registers.set(x, sum);
                 Ok(())
             }
             OpcodeKind::SubVxVy { x, y } => {
                 let (difference, borrow) =
                     self.registers.get(x).overflowing_sub(self.registers.get(y));
-                self.registers.set(x, difference);
                 self.registers.set_vf(if borrow { 0 } else { 1 });
+                self.registers.set(x, difference);
                 Ok(())
             }
             OpcodeKind::SubVyVx { x, y } => {
                 let (difference, borrow) =
                     self.registers.get(y).overflowing_sub(self.registers.get(x));
-                self.registers.set(x, difference);
                 self.registers.set_vf(if borrow { 0 } else { 1 });
+                self.registers.set(x, difference);
                 Ok(())
             }
             OpcodeKind::ShiftRight { x, .. } => {
@@ -288,7 +294,6 @@ impl Cpu {
                     .registers
                     .i()
                     .wrapping_add(self.registers.get(x) as u16);
-                self.registers.set_vf(if sum > 0x0FFF { 1 } else { 0 });
                 self.registers.set_i(sum);
                 Ok(())
             }

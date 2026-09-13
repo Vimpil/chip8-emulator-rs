@@ -236,30 +236,33 @@ fn set_vx_vy_copies_y_into_x() {
 }
 
 #[test]
-fn or_vx_vy() {
-    let mut vm = machine(&[0x60F0, 0x610F, 0x8011]);
-    for _ in 0..3 {
+fn or_vx_vy_resets_vf() {
+    let mut vm = machine(&[0x6F80, 0x60F0, 0x610F, 0x8011]);
+    for _ in 0..4 {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().get(0x0), 0xFF);
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
 }
 
 #[test]
-fn and_vx_vy() {
-    let mut vm = machine(&[0x60FF, 0x610F, 0x8012]);
-    for _ in 0..3 {
+fn and_vx_vy_resets_vf() {
+    let mut vm = machine(&[0x6F80, 0x60FF, 0x610F, 0x8012]);
+    for _ in 0..4 {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().get(0x0), 0x0F);
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
 }
 
 #[test]
-fn xor_vx_vy() {
-    let mut vm = machine(&[0x60F0, 0x610F, 0x8013]);
-    for _ in 0..3 {
+fn xor_vx_vy_resets_vf() {
+    let mut vm = machine(&[0x6F80, 0x60F0, 0x610F, 0x8013]);
+    for _ in 0..4 {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().get(0x0), 0xFF);
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
 }
 
 #[test]
@@ -373,6 +376,30 @@ fn shift_left_clears_vf_when_msb_is_zero() {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().get(0x0), 0x80);
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
+}
+
+#[test]
+fn shift_right_on_vf_stores_the_result_when_destination_is_vf() {
+    let mut vm = machine(&[
+        0x6F01, // VF = 0x01
+        0x8FF6, // VF >>= VF (Vx == VF; the shifted result wins over the flag)
+    ]);
+    for _ in 0..2 {
+        vm.step().unwrap();
+    }
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
+}
+
+#[test]
+fn shift_left_on_vf_stores_the_result_when_destination_is_vf() {
+    let mut vm = machine(&[
+        0x6F80, // VF = 0x80
+        0x8FFE, // VF <<= VF (Vx == VF; the shifted result wins over the flag)
+    ]);
+    for _ in 0..2 {
+        vm.step().unwrap();
+    }
     assert_eq!(vm.cpu().registers().vf(), 0x00);
 }
 
@@ -576,23 +603,23 @@ fn program_loops_until_the_delay_timer_hits_zero() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn add_to_i_does_not_set_vf_within_the_address_space() {
-    let mut vm = machine(&[0xA0F0, 0x610F, 0xF11E]);
-    for _ in 0..3 {
+fn add_to_i_leaves_vf_unchanged_within_the_address_space() {
+    let mut vm = machine(&[0x6F5A, 0xA0F0, 0x610F, 0xF11E]);
+    for _ in 0..4 {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().i(), 0x0FF);
-    assert_eq!(vm.cpu().registers().vf(), 0x00);
+    assert_eq!(vm.cpu().registers().vf(), 0x5A);
 }
 
 #[test]
-fn add_to_i_sets_vf_when_i_exceeds_0xfff() {
-    let mut vm = machine(&[0xAFFF, 0x6101, 0xF11E]);
-    for _ in 0..3 {
+fn add_to_i_leaves_vf_unchanged_when_i_exceeds_0xfff() {
+    let mut vm = machine(&[0x6F5A, 0xAFFF, 0x6101, 0xF11E]);
+    for _ in 0..4 {
         vm.step().unwrap();
     }
     assert_eq!(vm.cpu().registers().i(), 0x1000);
-    assert_eq!(vm.cpu().registers().vf(), 0x01);
+    assert_eq!(vm.cpu().registers().vf(), 0x5A);
 }
 
 // ---------------------------------------------------------------------------
@@ -676,19 +703,57 @@ fn draw_sprite_overlap_flips_pixel_and_sets_vf() {
 }
 
 #[test]
-fn draw_sprite_wraps_around_the_right_edge() {
+fn draw_sprite_clips_at_the_right_edge() {
     let mut vm = machine(&[
         0x603F, // V0 = 0x3F (x = 63)
         0x6100, // V1 = 0 (y)
         0xA300, // I = 0x300
-        0xD012, // draw 2-pixel sprite: bit7 at x=63, bit6 wraps to x=0
+        0xD012, // draw 2-pixel sprite: bit7 at x=63, bit6 clips off-screen
     ]);
     vm.memory_mut().write(0x300, 0xC0).unwrap();
     for _ in 0..4 {
         vm.step().unwrap();
     }
     assert!(vm.display().pixel(63, 0));
+    assert!(!vm.display().pixel(0, 0));
+}
+
+#[test]
+fn draw_sprite_rows_beyond_the_end_of_memory_draw_blank() {
+    // I = 0x0FFF with a 2-row sprite: row 0 reads the byte at 0x0FFF, row 1
+    // is at 0x1000, just past the 4096-byte address space, and draws blank.
+    let mut vm = machine(&[
+        0x6000, // V0 = 0 (x)
+        0x6100, // V1 = 0 (y)
+        0xAFFF, // I = 0x0FFF
+        0xD012, // draw 2 rows starting at 0x0FFF
+    ]);
+    vm.memory_mut().write(0x0FFF, 0x80).unwrap();
+    for _ in 0..4 {
+        vm.step().unwrap();
+    }
     assert!(vm.display().pixel(0, 0));
+    assert!(!vm.display().pixel(0, 1));
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
+}
+
+#[test]
+fn draw_sprite_with_i_past_the_end_of_memory_draws_nothing_and_stays_total() {
+    // I = 0x1000 (moved past 0x0FFF via FX1E): the sprite row is outside the
+    // address space, so the draw reads as blank and does not error.
+    let mut vm = machine(&[
+        0x6000, // V0 = 0 (x)
+        0x6101, // V1 = 1
+        0xAFFF, // I = 0x0FFF
+        0xF11E, // I += V1 -> 0x1000
+        0xD011, // draw 1 row starting at 0x1000
+    ]);
+    for _ in 0..5 {
+        vm.step().unwrap();
+    }
+    assert!(vm.display().is_blank());
+    assert_eq!(vm.cpu().registers().vf(), 0x00);
+    assert_eq!(vm.cpu().registers().i(), 0x1000);
 }
 
 // ---------------------------------------------------------------------------

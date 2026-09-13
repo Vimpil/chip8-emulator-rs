@@ -3,6 +3,8 @@
 //! Implements the 64x32 monochrome framebuffer and sprite drawing with XOR
 //! semantics and collision detection. See `docs/architecture.md` §4.
 
+use crate::memory::MEMORY_SIZE;
+
 /// Number of columns in the display.
 pub const DISPLAY_WIDTH: usize = 64;
 
@@ -70,9 +72,13 @@ impl Display {
     /// Draws the `n`-byte sprite at memory address `i` onto the display at
     /// `(vx, vy)`.
     ///
-    /// Pixels are combined with the existing frame using XOR, and coordinates
-    /// wrap around the right and bottom edges. Returns `true` if a `1` sprite
-    /// pixel flipped an already-set pixel to `0` (a collision).
+    /// The starting coordinates wrap into the 64x32 display; sprite pixels that
+    /// would fall beyond the right or bottom edges are clipped (not drawn).
+    /// Sprite rows whose address falls outside the 4096-byte address space
+    /// (including a 16-bit rollover of `i + row`) read as blank bytes and draw
+    /// nothing. Pixels are combined with the existing frame using XOR. Returns
+    /// `true` if a `1` sprite pixel flipped an already-set pixel to `0` (a
+    /// collision).
     pub fn draw_sprite(
         &mut self,
         i: u16,
@@ -81,16 +87,27 @@ impl Display {
         vy: u8,
         read_byte: impl Fn(u16) -> u8,
     ) -> bool {
+        let start_x = vx as usize % DISPLAY_WIDTH;
+        let start_y = vy as usize % DISPLAY_HEIGHT;
         let mut collision = false;
         for row in 0..n as usize {
-            let byte = read_byte(i.wrapping_add(row as u16));
+            let y = start_y + row;
+            if y >= DISPLAY_HEIGHT {
+                continue;
+            }
+            let byte = match i.checked_add(row as u16) {
+                Some(address) if (address as usize) < MEMORY_SIZE => read_byte(address),
+                _ => 0,
+            };
             for bit in 0..8 {
                 let sprite_pixel = (byte >> (7 - bit)) & 1 == 1;
                 if !sprite_pixel {
                     continue;
                 }
-                let x = (vx as usize + bit) % DISPLAY_WIDTH;
-                let y = (vy as usize + row) % DISPLAY_HEIGHT;
+                let x = start_x + bit;
+                if x >= DISPLAY_WIDTH {
+                    continue;
+                }
                 let was_set = self.pixel(x, y);
                 let on = !was_set;
                 self.set_pixel(x, y, on);
@@ -236,20 +253,49 @@ mod tests {
     }
 
     #[test]
-    fn draw_sprite_wraps_around_the_right_edge() {
+    fn draw_sprite_clips_at_the_right_edge() {
         let mut display = Display::new();
-        // vx = 63, a 2-pixel sprite: bit7 lands at x=63, bit6 wraps to x=0.
+        // vx = 63, a 2-pixel sprite: bit7 lands at x=63, bit6 is clipped.
         display.draw_sprite(0, 1, 63, 0, |_| 0xC0);
         assert!(display.pixel(63, 0));
-        assert!(display.pixel(0, 0));
+        assert!(!display.pixel(0, 0));
     }
 
     #[test]
-    fn draw_sprite_wraps_around_the_bottom_edge() {
+    fn draw_sprite_clips_at_the_bottom_edge() {
         let mut display = Display::new();
-        // vy = 31, a 2-row sprite: row 0 at y=31, row 1 wraps to y=0.
+        // vy = 31, a 2-row sprite: row 0 at y=31, row 1 is clipped.
         display.draw_sprite(0, 2, 0, 31, |addr| if addr == 0 { 0x80 } else { 0x40 });
         assert!(display.pixel(0, 31));
-        assert!(display.pixel(1, 0));
+        assert!(!display.pixel(1, 0));
+    }
+
+    #[test]
+    fn draw_sprite_start_coordinates_wrap_into_the_display() {
+        let mut display = Display::new();
+        // vx = 64 wraps to x = 0, vy = 32 wraps to y = 0 before drawing.
+        display.draw_sprite(0, 1, 64, 32, |_| 0xF0);
+        for x in 0..4 {
+            assert!(display.pixel(x, 0));
+        }
+        for x in 4..8 {
+            assert!(!display.pixel(x, 0));
+        }
+    }
+
+    #[test]
+    fn draw_sprite_reads_rows_outside_the_address_space_as_blank() {
+        // A sprite straddling the end of the 4 KiB address space: the in-range
+        // row reads its byte, the out-of-range row is blank.
+        let mut display = Display::new();
+        display.draw_sprite(0x0FFF, 2, 0, 0, |_| 0xAA);
+        assert!(display.pixel(0, 0));
+        assert!(!display.pixel(0, 1));
+
+        // A sprite starting past the end of the address space must never read
+        // wrapped low-memory addresses, even when `i + row` overflows u16.
+        let mut display = Display::new();
+        display.draw_sprite(0xFFFF, 2, 0, 0, |_| 0xAA);
+        assert!(display.is_blank());
     }
 }
