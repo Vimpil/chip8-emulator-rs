@@ -28,9 +28,10 @@ The workspace is split into two crates:
 - **`crates/chip8-core`** — a `lib` crate containing the emulator core:
   CPU, opcode decoding, memory, registers, stack, display framebuffer, timers,
   input, and error types. It has no external dependencies.
-- **`crates/chip8-cli`** — a `bin` crate that depends only on `chip8-core`. It
-  loads ROM files and drives the core's execution, either interactively in the
-  terminal or headlessly for diagnostics.
+- **`crates/chip8-cli`** — a `bin` crate that depends on `chip8-core` plus
+  `crossterm` (terminal I/O). It loads ROM files and drives the core's
+  execution, either interactively in the terminal or headlessly for
+  diagnostics.
 
 Planned frontend support (debugger / GUI) is kept separate from the core so the
 core stays testable and dependency-free.
@@ -107,9 +108,10 @@ Press **Esc** to quit.
 
 ### Headless diagnostic mode
 
-Runs the machine without a terminal, printing a per-instruction trace and
-final machine state — useful for debugging ROM or emulator behavior without a
-real terminal session:
+Runs the machine without a terminal, printing the head and tail of a
+per-instruction trace plus the final machine state (or the full trace to
+`--log`) — useful for debugging ROM or emulator behavior without a real
+terminal session:
 
 ```sh
 cargo run -p chip8-cli -- --diagnostic path/to/rom.ch8 \
