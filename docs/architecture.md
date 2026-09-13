@@ -208,7 +208,7 @@ Selected original-COSMAC-VIP flag behavior, pinned by tests:
 | Keys | 16 hex keys: `0`–`9`, `A`–`F` |
 | Mapping | `0`–`9` → `0`–`9`; `10`–`15` → `A`–`F` |
 | State model | Pressed/released; each key has a boolean "down" state |
-| Quirk | Only one key tracked as "last pressed" for `FX0A` |
+| Quirk | `FX0A` stores the lowest currently pressed key; no "last pressed" key is tracked |
 
 ### Key state model
 
