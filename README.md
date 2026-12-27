@@ -1,15 +1,42 @@
 # CHIP-8 Emulator in Rust
 
-A CHIP-8 interpreter written in Rust. This project is a Cargo workspace
-designed for test-driven development, with the emulator core kept isolated in a
-library crate so it can later be reused by a debugger, a GUI frontend, or a
-CLI.
+[![CI](https://github.com/Vimpil/chip8-emulator-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/Vimpil/chip8-emulator-rs/actions/workflows/ci.yml)
 
-> **Status:** the core is feature-complete: memory, registers, stack, opcode
-> (typed representation + decoder), timers, CPU (fetch/decode/execute), display
-> framebuffer, and hex keypad input are all implemented and tested. The CLI
-> loads ROMs and drives the machine interactively in the terminal, and also
-> exposes a headless diagnostic mode.
+A CHIP-8 interpreter written test first, as a Cargo workspace: a core library with no dependencies and a terminal front end. 160 tests, including runs of real CHIP-8 test programs whose final screen is compared with a reference drawn by a separate Python renderer.
+
+The output of the [corax89 opcode test program](THIRD_PARTY_NOTICES.md) on this emulator. Every `OK` is one checked instruction:
+
+```text
+ ### # #  ### # #      ### ###  ### # #     ###  ## ### # #
+  ##  #   # # ##       # # ##   # # ##      ###  #  # # ##
+   # # #  # # # #      # # #    # # # #     # #   # # # # #
+ ### # #  ### # #      ### ###  ### # #     ###  #  ### # #
+
+ # # # #  ### # #      ### ###  ### # #     ### ### ### # #
+ ###  #   # # ##       ### # #  # # ##      ### #   # # ##
+   # # #  # # # #      # # # #  # # # #     # # ### # # # #
+   # # #  ### # #      ### ###  ### # #     ### ### ### # #
+
+  ## # #  ### # #      ### ##   ### # #     ### ### ### # #
+  #   #   # # ##       ###  #   # # ##      ### ##  # # ##
+   # # #  # # # #      # #  #   # # # #     # # #   # # # #
+  #  # #  ### # #      ### ###  ### # #     ### ### ### # #
+
+ ### # #  ### # #      ### ###  ### # #     ###  ## ### # #
+   #  #   # # ##       ###   #  # # ##      #    #  # # ##
+   # # #  # # # #      # # ##   # # # #     ##    # # # # #
+   # # #  ### # #      ### ###  ### # #     #    #  ### # #
+
+ ### # #  ### # #      ### ###  ### # #     ### ### ### # #
+ ###  #   # # ##       ###  ##  # # ##      #    ## # # ##
+   # # #  # # # #      # #   #  # # # #     ##    # # # # #
+ ### # #  ### # #      ### ###  ### # #     #   ### ### # #
+
+  #  # #  ### # #      ### # #  ### # #     ##  # # ### # #
+ # #  #   # # ##       ### ###  # # ##       #   #  # # ##
+ ### # #  # # # #      # #   #  # # # #      #  # # # # # #
+ # # # #  ### # #      ###   #  ### # #     ### # # ### # #
+```
 
 ## Overview
 
@@ -60,21 +87,6 @@ chip8-emulator-rs/
 │       └── src/main.rs
 └── tests/                  # workspace-level integration tests
 ```
-
-## Development Status
-
-- [x] Cargo workspace initialized (`resolver = "2"`, edition 2021)
-- [x] Toolchain pinned via `rust-toolchain.toml` (stable, rustfmt, clippy)
-- [x] Core crate skeleton with placeholder modules
-- [x] CLI crate skeleton
-- [x] `memory`, `registers`, and `stack` implemented with unit tests (roadmap step 1)
-- [x] `opcode` type and pure decoder implemented with unit tests (roadmap step 2)
-- [x] CPU fetch/decode/execute cycle and timers implemented with unit and
-      integration tests (roadmap step 3)
-- [x] `display` framebuffer and hex keypad `input` (roadmap step 4)
-- [x] Integration tests for display, input, and CPU opcodes
-- [x] CLI ROM loading, interactive terminal driver, and headless diagnostic mode
-- [ ] Debugger / frontend support
 
 ## Building
 
@@ -170,14 +182,9 @@ against golden arrays produced by an independent Python reference renderer
 `crates/chip8-core/tests/goldens/mod.rs` and can be verified or regenerated
 with `scripts/emit_reference_goldens.py`.
 
-## Roadmap
+## Not built
 
-1. **Done** — implement `memory`, `registers`, and `stack` with unit tests.
-2. **Done** — define the `opcode` type and decode table.
-3. **Done** — implement the CPU fetch/decode/execute cycle and timers.
-4. **Done** — implement the display framebuffer and hex keypad input.
-5. **Done** — wire up the CLI: load a ROM, run the machine, render the display.
-6. Add a debugger and/or GUI frontend on top of `chip8-core`.
+A debugger and a graphical front end. The core is kept separate so that either can be added on top of `chip8-core`.
 
 ## License
 
